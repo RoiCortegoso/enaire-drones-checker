@@ -508,10 +508,13 @@
           </div>
         </div>
         <div class="field">
-          <label for="geminiModel">Modelo Gemini</label>
+          <label for="geminiModel">Modelo Gemini inicial (con fallback automático)</label>
           <select id="geminiModel">
             <option value="gemini-4-hydrogen" selected>gemini-4-hydrogen (Equilibrado)</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra rápido)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Rápido)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ligero)</option>
+            <option value="gemma-4-31b-it">gemma-4-31b-it (Gemma 4 31B)</option>
+            <option value="gemma-4-26b-a4b-it">gemma-4-26b-a4b-it (Gemma 4 26B)</option>
           </select>
         </div>
         <div class="check-row">
@@ -1232,40 +1235,87 @@
       return parts.join("\n").trim();
     }
 
-    async function callGeminiInteraction(prompt, previousId = null) {
+    const FALLBACK_MODELS = [
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemma-4-31b-it",
+      "gemma-4-26b-a4b-it"
+    ];
+    let activeModelUsed = null;
+
+    function getModelCascade() {
+      const selected = geminiModelSelect.value || FALLBACK_MODELS[0];
+      const startIdx = FALLBACK_MODELS.indexOf(selected);
+      if (startIdx >= 0) return FALLBACK_MODELS.slice(startIdx);
+      return [selected, ...FALLBACK_MODELS.filter((m) => m !== selected)];
+    }
+
+    async function callGeminiInteraction(prompt, previousId = null, onStatus = null) {
       const apiKey = geminiKeyInput.value.trim() || localStorage.getItem(GEMINI_KEY_STORAGE) || "";
       if (!apiKey) {
         throw new Error("Falta tu API Key de Google AI Studio (configúrala en el paso 4).");
       }
-      const model = geminiModelSelect.value || "gemini-4-hydrogen";
-      aiModelBadge.textContent = model;
 
-      const body = {
-        model,
-        system_instruction: buildSystemInstruction(lastEvalContext),
-        input: prompt
-      };
-      if (previousId) body.previous_interaction_id = previousId;
+      const cascade = getModelCascade();
+      const errors = [];
 
-      const res = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify(body)
-      });
+      for (const model of cascade) {
+        aiModelBadge.textContent = `Probando: ${model}...`;
+        if (onStatus) onStatus(`Probando modelo ${model}...`);
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const msg = data?.error?.message || `Error HTTP ${res.status} al conectar con Google AI Studio`;
-        throw new Error(msg);
+        const body = {
+          model,
+          system_instruction: buildSystemInstruction(lastEvalContext),
+          input: prompt
+        };
+        // Solo reutilizamos previous_interaction_id si seguimos en el mismo modelo
+        if (previousId && activeModelUsed === model) {
+          body.previous_interaction_id = previousId;
+        }
+
+        try {
+          const res = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify(body)
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data?.error?.message || `HTTP ${res.status}`;
+            errors.push(`${model}: ${msg}`);
+            // Si la API key es directamente inválida (401), abortamos sin probar más
+            if (res.status === 401 || /api key not valid/i.test(msg)) {
+              throw new Error(`API Key inválida (${msg})`);
+            }
+            continue;
+          }
+
+          const text = extractInteractionText(data);
+          if (!text) {
+            errors.push(`${model}: respuesta vacía`);
+            continue;
+          }
+
+          activeModelUsed = model;
+          aiModelBadge.textContent = `Respondiendo: ${model}`;
+          return {
+            id: data.id || null,
+            model,
+            text
+          };
+        } catch (err) {
+          if (/API Key inválida/i.test(err.message)) throw err;
+          errors.push(`${model}: ${err.message || "error de red"}`);
+        }
       }
 
-      return {
-        id: data.id || null,
-        text: extractInteractionText(data)
-      };
+      aiModelBadge.textContent = "Sin respuesta";
+      throw new Error(`Ningún modelo pudo responder. Intentados: ${errors.join(" | ")}`);
     }
 
     async function generateAiSummary() {
@@ -1283,9 +1333,13 @@
           "3) **Qué pasos o permisos necesito** (con los emails/webs de coordinación si aparecen) y " +
           "4) **Un consejo práctico** para esta ubicación.";
 
-        const result = await callGeminiInteraction(prompt, null);
+        const result = await callGeminiInteraction(prompt, null, (statusText) => {
+          aiReportBox.innerHTML = `<p style="color:var(--muted); margin:0;">${escapeHtml(statusText)}</p>`;
+        });
         lastInteractionId = result.id;
-        aiReportBox.innerHTML = renderMarkdownSimple(result.text);
+        aiReportBox.innerHTML =
+          renderMarkdownSimple(result.text) +
+          `<div class="hint" style="margin-top:10px; border-top:1px solid var(--line); padding-top:6px;">Modelo que ha respondido: <strong>${escapeHtml(result.model)}</strong></div>`;
       } catch (err) {
         aiReportBox.innerHTML = `<p style="color:var(--bad-fg); margin:0;"><strong>No se pudo generar el informe IA:</strong> ${escapeHtml(err.message)}</p>`;
       } finally {
@@ -1318,9 +1372,13 @@
       chatInput.disabled = true;
 
       try {
-        const result = await callGeminiInteraction(text, lastInteractionId);
+        const result = await callGeminiInteraction(text, lastInteractionId, (statusText) => {
+          pendingBubble.innerHTML = `<span style="color:var(--muted);">${escapeHtml(statusText)}</span>`;
+        });
         if (result.id) lastInteractionId = result.id;
-        pendingBubble.innerHTML = renderMarkdownSimple(result.text);
+        pendingBubble.innerHTML =
+          renderMarkdownSimple(result.text) +
+          `<div class="hint" style="margin-top:6px;">Respondido por: <strong>${escapeHtml(result.model)}</strong></div>`;
       } catch (err) {
         pendingBubble.innerHTML = `<span style="color:var(--bad-fg);">Error: ${escapeHtml(err.message)}</span>`;
       } finally {
