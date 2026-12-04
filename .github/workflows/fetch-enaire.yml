@@ -1,0 +1,64 @@
+name: Fetch ENAIRE Layers Snapshot
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Query ENAIRE ArcGIS layers
+        run: |
+          node -e '
+          const fs = require("fs");
+          const bases = [
+            "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer",
+            "https://enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer"
+          ];
+          const layers = [
+            { id: 0, name: "Aeródromos / CTR / ATZ" },
+            { id: 1, name: "Infraestructuras sensibles" },
+            { id: 2, name: "Entornos urbanos / Zonas UAS" }
+          ];
+
+          async function checkLayer(layer) {
+            const geom = encodeURIComponent(JSON.stringify({ x: 2.1734, y: 41.3851, spatialReference: { wkid: 4326 } }));
+            for (const base of bases) {
+              const url = `${base}/${layer.id}/query?geometry=${geom}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`;
+              try {
+                const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                if (json.error) throw new Error(json.error.message || "ArcGIS error");
+                return { id: layer.id, name: layer.name, reachable: true, checkedAt: new Date().toISOString() };
+              } catch (e) {
+                // Prueba siguiente base
+              }
+            }
+            return { id: layer.id, name: layer.name, reachable: false, error: "Endpoint no accesible desde runner", checkedAt: new Date().toISOString() };
+          }
+
+          (async () => {
+            const results = await Promise.all(layers.map(checkLayer));
+            const payload = { updatedAt: new Date().toISOString(), layers: results };
+            fs.writeFileSync("enaire-snapshot.json", JSON.stringify(payload, null, 2) + "\n");
+          })();
+          '
+
+      - name: Commit snapshot if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add enaire-snapshot.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update ENAIRE layers snapshot"
+            git push
+          fi
