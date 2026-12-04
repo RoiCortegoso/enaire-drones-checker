@@ -9,16 +9,24 @@
     :root {
       --bg: #f8fafc;
       --surface: #ffffff;
+      --surface-alt: #f1f5f9;
       --ink: #0f172a;
       --muted: #64748b;
       --line: #e2e8f0;
       --accent: #0284c7;
+      --accent-dark: #0369a1;
       --ok-bg: #ecfdf5;
       --ok-fg: #065f46;
+      --ok-border: #a7f3d0;
       --warn-bg: #fffbeb;
       --warn-fg: #92400e;
+      --warn-border: #fde68a;
       --bad-bg: #fef2f2;
       --bad-fg: #991b1b;
+      --bad-border: #fecaca;
+      --info-bg: #f0f9ff;
+      --info-fg: #075985;
+      --info-border: #bae6fd;
     }
     * { box-sizing: border-box; }
     body {
@@ -40,21 +48,22 @@
     }
     header h1 {
       margin: 0;
-      font-size: 1.05rem;
-      font-weight: 600;
+      font-size: 1.08rem;
+      font-weight: 700;
       letter-spacing: -0.01em;
     }
-    header span {
+    header .subtitle {
       font-size: 0.85rem;
       color: var(--muted);
     }
     .layout {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 20px auto;
       padding: 0 20px 40px;
       display: grid;
       grid-template-columns: 390px 1fr;
       gap: 20px;
+      align-items: start;
     }
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
@@ -68,9 +77,9 @@
     }
     .card h2 {
       margin: 0 0 12px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       color: var(--muted);
     }
     .field { margin-bottom: 12px; }
@@ -89,12 +98,31 @@
       background: var(--surface);
       color: var(--ink);
     }
+    select:focus, input:focus {
+      outline: 2px solid rgba(2, 132, 199, 0.25);
+      border-color: var(--accent);
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+    .input-group input { flex: 1; }
     .check-row {
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 0.86rem;
       margin-bottom: 8px;
+    }
+    .check-row label {
+      margin: 0;
+      font-weight: 400;
+      cursor: pointer;
     }
     button.primary {
       width: 100%;
@@ -106,42 +134,196 @@
       font-weight: 600;
       font-size: 0.92rem;
       cursor: pointer;
+      transition: background 0.15s;
     }
-    button.primary:hover { filter: brightness(0.95); }
+    button.primary:hover { background: var(--accent-dark); }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    button.secondary {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.secondary:hover { background: var(--surface-alt); }
     #map {
-      height: 430px;
+      height: 460px;
       border-radius: 12px;
       border: 1px solid var(--line);
       overflow: hidden;
     }
+    .map-toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .map-toolbar input {
+      flex: 1;
+      min-width: 200px;
+    }
     .verdict {
       border-radius: 12px;
-      padding: 18px;
+      padding: 16px 18px;
       border: 1px solid var(--line);
       margin-bottom: 16px;
     }
-    .verdict.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #a7f3d0; }
-    .verdict.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #fde68a; }
-    .verdict.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: #fecaca; }
-    .verdict h3 { margin: 0 0 6px; font-size: 1.1rem; }
+    .verdict.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+    .verdict.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+    .verdict.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-border); }
+    .verdict h3 { margin: 0 0 6px; font-size: 1.05rem; }
     ul.reasons { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
-    .meta {
+    ul.reasons li { margin-bottom: 4px; }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+    .pill.live { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+    .pill.err { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-border); }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 16px 0 8px;
+    }
+    .zone-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .zone-item {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+    }
+    .zone-item.zone-bad { border-left: 4px solid #dc2626; }
+    .zone-item.zone-warn { border-left: 4px solid #d97706; }
+    .zone-item.zone-info { border-left: 4px solid #0284c7; background: #fafdff; }
+    .zone-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .zone-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+    .zone-sub {
       font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .badge.bad { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-border); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); }
+    .badge.info { background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-border); }
+    .zone-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .zone-meta a { color: var(--accent); text-decoration: none; }
+    .zone-meta a:hover { text-decoration: underline; }
+    details.zone-msg {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: #334155;
+    }
+    details.zone-msg summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 500;
+      font-size: 0.82rem;
+      user-select: none;
+    }
+    details.zone-msg .msg-body {
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      line-height: 1.5;
+    }
+    details.zone-msg .msg-body p { margin: 0 0 6px; }
+    details.zone-msg .msg-body p:last-child { margin-bottom: 0; }
+    details.zone-msg .msg-body a { color: var(--accent); }
+    details.group-collapse {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: var(--surface-alt);
+    }
+    details.group-collapse summary {
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    details.group-collapse .zone-list { margin-top: 10px; }
+
+    .meta {
+      font-size: 0.79rem;
       color: var(--muted);
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
-    a.ext { color: var(--accent); font-weight: 500; text-decoration: none; }
+    .attribution {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    a.ext { color: var(--accent); font-weight: 600; text-decoration: none; }
     a.ext:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <header>
     <h1>UAS Checker · Espacio Aéreo ENAIRE</h1>
-    <span>Haz clic en el mapa para elegir punto de vuelo</span>
+    <span class="subtitle">Consulta directa en tiempo real a los servicios oficiales AIS de ENAIRE (RD 517/2024)</span>
   </header>
 
   <main class="layout">
@@ -160,14 +342,14 @@
           <label for="certLevel">Certificado de piloto / habilitación</label>
           <select id="certLevel">
             <option value="none">Sin certificado / solo familiar-juguete</option>
-            <option value="a1a3">A1 / A3 (Formación + examen online)</option>
+            <option value="a1a3" selected>A1 / A3 (Formación + examen online)</option>
             <option value="a2">A2 (A1/A3 + autoformación práctica + examen AESA)</option>
             <option value="sts">STS-01 / STS-02 / Autorización específica</option>
             <option value="cert">Licencia / habilitación certificada</option>
           </select>
         </div>
-        <div class="check-row"><input type="checkbox" id="opReg" checked /> <label for="opReg" style="margin:0">Operador UAS registrado en AESA</label></div>
-        <div class="check-row"><input type="checkbox" id="insurance" checked /> <label for="insurance" style="margin:0">Seguro de responsabilidad civil en vigor</label></div>
+        <div class="check-row"><input type="checkbox" id="opReg" checked /> <label for="opReg">Operador UAS registrado en AESA</label></div>
+        <div class="check-row"><input type="checkbox" id="insurance" checked /> <label for="insurance">Seguro de responsabilidad civil en vigor</label></div>
       </div>
 
       <div class="card">
@@ -184,52 +366,126 @@
             <option value="certified">Aeronave UAS certificada</option>
           </select>
         </div>
-        <div class="field">
-          <label for="mtom">Peso máximo al despegue (g)</label>
-          <input type="number" id="mtom" value="249" min="1" max="150000" />
+        <div class="row-2">
+          <div class="field">
+            <label for="mtom">Peso MTOM (g)</label>
+            <input type="number" id="mtom" value="249" min="1" max="150000" />
+          </div>
+          <div class="field">
+            <label for="alt">Altura prevista (m AGL)</label>
+            <input type="number" id="alt" value="60" min="1" max="500" />
+          </div>
         </div>
-        <div class="field">
-          <label for="alt">Altura prevista sobre el suelo (m AGL)</label>
-          <input type="number" id="alt" value="60" min="1" max="500" />
-        </div>
-        <div class="check-row"><input type="checkbox" id="urban" /> <label for="urban" style="margin:0">Entorno urbano / sobre personas no participando</label></div>
-        <div class="check-row"><input type="checkbox" id="night" /> <label for="night" style="margin:0">Vuelo nocturno (luces verdes intermitentes activas)</label></div>
+        <div class="check-row"><input type="checkbox" id="urban" /> <label for="urban">Entorno urbano / sobre personas no participando</label></div>
+        <div class="check-row"><input type="checkbox" id="night" /> <label for="night">Vuelo nocturno (luces verdes intermitentes activas)</label></div>
       </div>
 
       <div class="card">
         <h2>3. Coordenadas de vuelo</h2>
         <div class="field">
           <label for="coords">Latitud, Longitud</label>
-          <input type="text" id="coords" value="41.3851, 2.1734" />
+          <div class="input-group">
+            <input type="text" id="coords" value="41.38510, 2.17340" />
+            <button type="button" class="secondary" id="geoBtn" title="Usar mi ubicación actual">Mi ubicación</button>
+          </div>
         </div>
         <button class="primary" id="checkBtn">Consultar ENAIRE y evaluar</button>
       </div>
     </div>
 
     <div>
+      <div class="map-toolbar">
+        <input type="text" id="placeSearch" placeholder="Buscar municipio, dirección o lugar en España..." />
+        <button type="button" class="secondary" id="searchBtn">Buscar</button>
+      </div>
       <div id="map"></div>
       <div id="resultBox" class="card" style="margin-top: 16px;">
         <h2>Resultado de evaluación</h2>
-        <p style="color: var(--muted); margin: 0;">Selecciona un punto en el mapa y pulsa <strong>Consultar ENAIRE y evaluar</strong>.</p>
+        <p style="color: var(--muted); margin: 0;">Haz clic en el mapa o introduce unas coordenadas y pulsa <strong>Consultar ENAIRE y evaluar</strong>.</p>
       </div>
     </div>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const ENAIRE_BASE = "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer";
+    // Endpoints oficiales de producción de ENAIRE AIS (servAIS_APIDOC v3.2)
+    const ENAIRE_ZG_BASE = "https://servais.enaire.es/insigniads/rest/services/NSF_SRV/SRV_UAS_ZG_data_V2/MapServer";
+    const ENAIRE_NOTAM_BASE = "https://servais.enaire.es/insigniads/rest/services/DINAMIC/UAS_NOTAM_SRV_DATA_V1/MapServer";
+
     const LAYERS = [
-      { id: 0, name: "Aeródromos / CTR / ATZ" },
-      { id: 1, name: "Infraestructuras sensibles" },
-      { id: 2, name: "Entornos urbanos / Zonas UAS" }
+      {
+        key: "aero",
+        base: ENAIRE_ZG_BASE,
+        id: 2,
+        name: "Espacio aéreo aeronáutico (Aero)",
+        shortName: "Aero (CTR/ATZ/Aeródromos)"
+      },
+      {
+        key: "infra",
+        base: ENAIRE_ZG_BASE,
+        id: 0,
+        name: "Infraestructuras sensibles y ferroviarias",
+        shortName: "Infraestructuras"
+      },
+      {
+        key: "urbano",
+        base: ENAIRE_ZG_BASE,
+        id: 3,
+        name: "Entornos urbanos (Art. 40 RD 517/2024)",
+        shortName: "Urbano"
+      },
+      {
+        key: "notam",
+        base: ENAIRE_NOTAM_BASE,
+        id: 1,
+        name: "NOTAMs UAS activos",
+        shortName: "NOTAMs UAS"
+      }
     ];
 
-    const map = L.map("map").setView([41.3851, 2.1734], 12);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
+    // Capa Leaflet para renderizar tiles dinámicos desde ArcGIS MapServer/export (EPSG:3857)
+    const ArcGISExportLayer = L.TileLayer.extend({
+      initialize: function (baseUrl, layerIds, options) {
+        this._baseUrl = baseUrl;
+        this._layerIds = layerIds;
+        L.TileLayer.prototype.initialize.call(this, "", options);
+      },
+      getTileUrl: function (coords) {
+        const size = this.getTileSize();
+        const nwPoint = coords.scaleBy(size);
+        const sePoint = nwPoint.add(size);
+        const crs = this._map.options.crs;
+        const nw = crs.project(this._map.unproject(nwPoint, coords.z));
+        const se = crs.project(this._map.unproject(sePoint, coords.z));
+        const bbox = `${nw.x},${se.y},${se.x},${nw.y}`;
+        return `${this._baseUrl}/export?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${size.x},${size.y}&layers=show:${this._layerIds}&format=png32&transparent=true&f=image`;
+      }
+    });
 
-    let marker = L.marker([41.3851, 2.1734], { draggable: true }).addTo(map);
+    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap | Datos AIS: ENAIRE"
+    });
+    const aeroOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, "2", { opacity: 0.5 });
+    const infraOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, "0", { opacity: 0.65 });
+    const notamOverlay = new ArcGISExportLayer(ENAIRE_NOTAM_BASE, "1", { opacity: 0.65 });
+
+    const map = L.map("map", {
+      center: [41.3851, 2.1734],
+      zoom: 12,
+      layers: [osmLayer, aeroOverlay, infraOverlay, notamOverlay]
+    });
+
+    L.control.layers(
+      { "OpenStreetMap": osmLayer },
+      {
+        "ENAIRE · Zonas aeronáuticas": aeroOverlay,
+        "ENAIRE · Infraestructuras": infraOverlay,
+        "ENAIRE · NOTAMs UAS": notamOverlay
+      },
+      { collapsed: true }
+    ).addTo(map);
+
+    const marker = L.marker([41.3851, 2.1734], { draggable: true }).addTo(map);
 
     function setCoords(lat, lng) {
       document.getElementById("coords").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -245,17 +501,123 @@
       setCoords(lat, lng);
     });
 
-    async function loadSnapshot() {
+    // Geolocalización del navegador
+    document.getElementById("geoBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        alert("Tu navegador no soporta geolocalización.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setCoords(latitude, longitude);
+          marker.setLatLng([latitude, longitude]);
+          map.setView([latitude, longitude], 14);
+        },
+        () => alert("No se pudo obtener tu ubicación actual."),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    // Búsqueda de lugares con Nominatim (OpenStreetMap)
+    async function searchPlace() {
+      const q = document.getElementById("placeSearch").value.trim();
+      if (!q) return;
+      const btn = document.getElementById("searchBtn");
+      btn.disabled = true;
+      btn.textContent = "Buscando...";
       try {
-        const res = await fetch("./enaire-snapshot.json", { cache: "no-store" });
-        if (!res.ok) return null;
-        return await res.json();
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=es&limit=1&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { headers: { "Accept-Language": "es" } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const items = await res.json();
+        if (!items.length) {
+          alert("No se encontró ningún lugar en España con esa búsqueda.");
+          return;
+        }
+        const lat = parseFloat(items[0].lat);
+        const lng = parseFloat(items[0].lon);
+        setCoords(lat, lng);
+        marker.setLatLng([lat, lng]);
+        map.setView([lat, lng], 13);
       } catch {
-        return null;
+        alert("Error al buscar la ubicación.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Buscar";
       }
     }
 
-    async function queryLayer(layerId, lat, lng, snapshot) {
+    document.getElementById("searchBtn").addEventListener("click", searchPlace);
+    document.getElementById("placeSearch").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchPlace();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Sanitiza el HTML oficial de ENAIRE manteniendo únicamente texto, párrafos, negritas y enlaces http(s)
+    function sanitizeEnaireHtml(rawHtml) {
+      if (!rawHtml) return "";
+      const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+      const allowedTags = new Set(["P", "B", "STRONG", "BR", "A", "UL", "LI", "EM"]);
+
+      function cleanNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          return document.createTextNode(node.textContent);
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          return document.createDocumentFragment();
+        }
+        const tag = node.tagName.toUpperCase();
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME") {
+          return document.createDocumentFragment();
+        }
+        let targetTag = tag;
+        if (tag === "ELEM") targetTag = "STRONG";
+
+        if (!allowedTags.has(targetTag)) {
+          const frag = document.createDocumentFragment();
+          for (const child of node.childNodes) frag.appendChild(cleanNode(child));
+          return frag;
+        }
+
+        const el = document.createElement(targetTag.toLowerCase());
+        if (targetTag === "A") {
+          const href = (node.getAttribute("href") || "").trim();
+          if (/^https?:\/\//i.test(href)) {
+            el.setAttribute("href", href);
+            el.setAttribute("target", "_blank");
+            el.setAttribute("rel", "noopener noreferrer");
+          } else {
+            const frag = document.createDocumentFragment();
+            for (const child of node.childNodes) frag.appendChild(cleanNode(child));
+            return frag;
+          }
+        }
+        for (const child of node.childNodes) {
+          el.appendChild(cleanNode(child));
+        }
+        return el;
+      }
+
+      const container = document.createElement("div");
+      for (const child of doc.body.childNodes) {
+        container.appendChild(cleanNode(child));
+      }
+      return container.innerHTML;
+    }
+
+    async function queryLayer(layer, lat, lng) {
       const params = new URLSearchParams({
         geometry: JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }),
         geometryType: "esriGeometryPoint",
@@ -265,85 +627,238 @@
         returnGeometry: "false",
         f: "json"
       });
-      const url = `${ENAIRE_BASE}/${layerId}/query?${params.toString()}`;
+      const url = `${layer.base}/${layer.id}/query?${params.toString()}`;
 
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), 12000);
         const res = await fetch(url, { mode: "cors", signal: controller.signal });
         clearTimeout(timer);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data.error) throw new Error(data.error.message || "Error ArcGIS");
-        return { ok: true, mode: "live", count: (data.features || []).length };
-      } catch {
-        const snapLayer = snapshot?.layers?.find((item) => item.id === layerId);
-        if (snapLayer?.reachable) {
-          return {
-            ok: false,
-            mode: "snapshot-only",
-            error: `Bloqueo CORS/red en navegador para coordenadas exactas; última comprobación de servicio: ${new Date(snapshot.updatedAt).toLocaleString("es-ES")}`
-          };
+
+        let features = (data.features || []).map((f) => f.attributes || {});
+        // En NOTAMs, descartar registros ya caducados si tienen itemC en el pasado
+        if (layer.key === "notam") {
+          const now = Date.now();
+          features = features.filter((a) => !a.itemC || Number(a.itemC) >= now);
         }
+        return { ...layer, ok: true, features, count: features.length };
+      } catch (err) {
         return {
+          ...layer,
           ok: false,
-          mode: "blocked",
-          error: "Bloqueo CORS/red en navegador (el servidor de ENAIRE no permite lectura directa desde esta web estática)"
+          features: [],
+          count: 0,
+          error: err.name === "AbortError" ? "Tiempo de espera agotado (timeout)" : (err.message || "Error de red")
         };
       }
     }
 
-    function evaluateRules(input, layerResults) {
+    function formatAltitudeRange(a) {
+      const uom = (a.uom || "M").toLowerCase();
+      const lowerVal = a.lower !== null && a.lower !== undefined && a.lower !== "" ? `${a.lower} ${uom} ${a.lowerReference || ""}`.trim() : null;
+      const upperVal = a.upper !== null && a.upper !== undefined && a.upper !== "" ? `${a.upper} ${uom} ${a.upperReference || ""}`.trim() : null;
+      if (lowerVal && upperVal) return `${lowerVal} – ${upperVal}`;
+      if (lowerVal) return `Desde ${lowerVal}`;
+      if (upperVal) return `Hasta ${upperVal}`;
+      return "Consultar detalle";
+    }
+
+    function classifyZone(layerKey, attrs, plannedAlt) {
+      if (layerKey === "notam") {
+        return {
+          severity: "warn",
+          aboveAltitude: false,
+          badge: "NOTAM ACTIVO",
+          title: attrs.areaSactaName || attrs.notamId || "NOTAM UAS",
+          subtitle: `${attrs.notamId || ""} · ${attrs.incidenceType || "Aviso dinámico"}`.replace(/^\s*·\s*/, ""),
+          altitudeText: attrs.FLYING_LEVELS_DESC || [attrs.itemF, attrs.itemG].filter(Boolean).join(" / ") || "Consultar NOTAM",
+          contactEmail: "",
+          contactPhone: "",
+          contactUrl: "",
+          rawHtml: attrs.DESCRIPTION || (attrs.itemE ? `<p>${escapeHtml(attrs.itemE)}</p>` : "")
+        };
+      }
+
+      const lower = typeof attrs.lower === "number" ? attrs.lower : null;
+      const lowerRef = (attrs.lowerReference || "").toUpperCase();
+      const extProp = String(attrs.extendedProperties || "");
+      const type = String(attrs.type || "").toUpperCase();
+
+      const isProhibited = type === "PROHIBITED" || /prohibid/i.test(extProp);
+      // Solo consideramos que está por encima de nuestra altura si el límite inferior es AGL y estrictamente mayor que nuestra altura
+      const aboveAltitude = lowerRef === "AGL" && lower !== null && lower > 0 && plannedAlt < lower;
+
+      let severity = "warn";
+      let badge = "AUTORIZACIÓN / COORD.";
+      if (aboveAltitude) {
+        severity = "info";
+        badge = `DESDE ${lower} m AGL`;
+      } else if (isProhibited) {
+        severity = "bad";
+        badge = "PROHIBIDA";
+      } else if (type === "CONDITIONAL") {
+        severity = "warn";
+        badge = "CONDICIONAL";
+      }
+
+      const title = attrs.name || attrs.name_authority || attrs.identifier || "Zona UAS";
+      const subtitleParts = [attrs.identifier, extProp || attrs.reasons].filter(Boolean);
+
+      return {
+        severity,
+        aboveAltitude,
+        badge,
+        title,
+        subtitle: subtitleParts.join(" · "),
+        altitudeText: formatAltitudeRange(attrs),
+        lowerRef,
+        contactEmail: (attrs.email || "").trim(),
+        contactPhone: (attrs.phone || "").trim(),
+        contactUrl: (attrs.siteURL || "").trim(),
+        rawHtml: attrs.message || attrs.description || ""
+      };
+    }
+
+    function evaluateAll(input, layerResults) {
       const reasons = [];
       let status = "ok";
       const setBad = (msg) => { reasons.push(msg); status = "bad"; };
       const setWarn = (msg) => { reasons.push(msg); if (status !== "bad") status = "warn"; };
 
+      // 1. Reglas de piloto, operador y aeronave (UE 2019/947 + RD 517/2024)
       if (!input.opReg) {
-        setBad("Falta el registro de operador UAS en AESA (obligatorio salvo excepciones legales muy concretas).");
+        setBad("Falta el registro de operador UAS en AESA (obligatorio para drones ≥ 250 g o con cámara/sensor no juguete).");
       }
       if (!input.insurance && (input.mtom >= 250 || input.category !== "abierta" || input.droneClass !== "toy")) {
-        setBad("No se ha marcado seguro de responsabilidad civil en vigor.");
+        setBad("No se ha marcado seguro de responsabilidad civil en vigor (obligatorio según RD 517/2024 para esta operación).");
       }
       if (input.alt > 120 && input.category === "abierta") {
-        setBad("En Categoría Abierta la altura máxima de referencia es 120 m AGL.");
+        setBad("En Categoría Abierta la altura máxima permitida es de 120 m AGL.");
       }
 
       if (input.category === "abierta") {
-        if (input.droneClass === "c2" && input.certLevel !== "a2" && input.certLevel !== "sts") {
-          setBad("Volar un dron C2 en Categoría Abierta requiere certificado A2.");
+        if ((input.droneClass === "c1" || input.droneClass === "c3c4" || input.droneClass === "legacy") && input.certLevel === "none") {
+          setBad("Volar un dron C1, C3/C4 o sin marcado ≥ 250 g en Categoría Abierta requiere al menos certificado A1/A3.");
+        }
+        if (input.droneClass === "c2" && input.certLevel !== "a2" && input.certLevel !== "sts" && input.certLevel !== "cert") {
+          setWarn("Un dron C2 en Categoría Abierta requiere certificado A2 para volar cerca de personas (subcategoría A2), o A1/A3 únicamente en subcategoría A3 lejos de zonas residenciales y personas.");
         }
         if (input.urban && input.droneClass !== "toy" && input.droneClass !== "c1") {
-          setBad("Sobre personas no participando / entorno urbano en Abierta solo se contemplan aeronaves ≤ 250 g o C1 según subcategoría y condiciones.");
+          setBad("En Categoría Abierta sobre personas no participando / entorno urbano solo se permiten drones < 250 g (C0/juguete) o C1 en subcategoría A1.");
         } else if (input.urban) {
-          setWarn("Operación en entorno urbano o con personas no participando: verifica requisitos de subcategoría A1 y normativa aplicable.");
+          setWarn("Entorno urbano seleccionado: verifica comunicación previa al Ministerio del Interior (mínimo 5 días naturales si operador registrado) y permiso del titular para sobrevolar edificios.");
         }
       } else if (input.category === "especifica" && input.certLevel !== "sts" && input.certLevel !== "cert") {
-        setWarn("Categoría Específica seleccionada sin marcar STS-01/STS-02 o autorización específica.");
+        setWarn("Categoría Específica seleccionada sin marcar habilitación STS-01/STS-02 o autorización operacional.");
+      } else if (input.category === "certificada" && input.certLevel !== "cert") {
+        setBad("Categoría Certificada requiere licencia y habilitación certificada.");
       }
+
+      if (input.night) {
+        reasons.push("Vuelo nocturno marcado: recuerda mantener encendida la luz verde intermitente visible desde tierra.");
+      }
+
+      // 2. Evaluación de capas ENAIRE en tiempo real
+      const activeZones = [];
+      const aboveZones = [];
+      let urbanAdvisory = null;
 
       for (const lr of layerResults) {
         if (!lr.ok) {
-          setWarn(`Capa ENAIRE "${lr.name}" no verificada para el punto exacto (${lr.error}). Modo fail-closed activado: comprueba en ENAIRE Drones.`);
-        } else if (lr.count > 0) {
-          setWarn(`Intersección detectada en capa "${lr.name}" (${lr.count} registro(s)). Revisa las condiciones o restricciones de la zona en ENAIRE Drones.`);
+          setWarn(`Servicio ENAIRE "${lr.shortName}" no accesible en este momento (${lr.error}). Comprueba manualmente en el visor oficial de ENAIRE Drones.`);
+          continue;
+        }
+
+        if (lr.key === "urbano") {
+          if (lr.features.length > 0) {
+            urbanAdvisory = classifyZone("urbano", lr.features[0], input.alt);
+            urbanAdvisory.title = "Aviso general de Entorno Urbano (Art. 40 RD 517/2024)";
+            urbanAdvisory.badge = input.urban ? "APLICA (URBANO)" : "INFORMATIVO";
+            urbanAdvisory.severity = input.urban ? "warn" : "info";
+          }
+          continue;
+        }
+
+        for (const feat of lr.features) {
+          const z = classifyZone(lr.key, feat, input.alt);
+          z.layerName = lr.shortName;
+          if (z.aboveAltitude) {
+            aboveZones.push(z);
+          } else {
+            activeZones.push(z);
+          }
         }
       }
 
-      if (reasons.length === 0) {
-        reasons.push("Sin incidencias evidentes en los parámetros introducidos ni intersecciones detectadas en las capas consultadas.");
+      const prohibitedActive = activeZones.filter((z) => z.severity === "bad");
+      const warnActive = activeZones.filter((z) => z.severity === "warn");
+
+      if (prohibitedActive.length > 0) {
+        setBad(`Se ha detectado ${prohibitedActive.length} zona(s) PROHIBIDA(S) activa(s) a ${input.alt} m AGL: ${prohibitedActive.map((z) => z.title).join(", ")}.`);
+      }
+      if (warnActive.length > 0) {
+        setWarn(`Se han detectado ${warnActive.length} zona(s) / NOTAM(s) con requisitos de autorización, coordinación o condiciones a ${input.alt} m AGL.`);
       }
 
-      return { status, reasons };
+      if (reasons.length === 0) {
+        reasons.push(`Sin restricciones activas detectadas en ENAIRE a ${input.alt} m AGL ni incidencias en los requisitos introducidos.`);
+      }
+
+      return { status, reasons, activeZones, aboveZones, urbanAdvisory };
     }
 
-    document.getElementById("checkBtn").addEventListener("click", async () => {
+    function renderZoneCard(z, openByDefault = false) {
+      const cls = z.severity === "bad" ? "zone-bad" : z.severity === "warn" ? "zone-warn" : "zone-info";
+      const badgeCls = z.severity === "bad" ? "bad" : z.severity === "warn" ? "warn" : "info";
+      const metaItems = [`<span><strong>Altura:</strong> ${escapeHtml(z.altitudeText)}</span>`];
+      if (z.layerName) metaItems.push(`<span><strong>Capa:</strong> ${escapeHtml(z.layerName)}</span>`);
+      if (z.contactEmail) {
+        metaItems.push(`<span><strong>Email:</strong> <a href="mailto:${encodeURIComponent(z.contactEmail)}">${escapeHtml(z.contactEmail)}</a></span>`);
+      }
+      if (z.contactPhone) {
+        metaItems.push(`<span><strong>Tel:</strong> ${escapeHtml(z.contactPhone)}</span>`);
+      }
+      if (z.contactUrl && /^https?:\/\//i.test(z.contactUrl)) {
+        metaItems.push(`<span><a href="${escapeHtml(z.contactUrl)}" target="_blank" rel="noopener noreferrer">Web oficial &rarr;</a></span>`);
+      }
+
+      const cleanHtml = sanitizeEnaireHtml(z.rawHtml);
+      const detailsBlock = cleanHtml
+        ? `<details class="zone-msg" ${openByDefault ? "open" : ""}>
+             <summary>Ver condiciones oficiales de ENAIRE</summary>
+             <div class="msg-body">${cleanHtml}</div>
+           </details>`
+        : "";
+
+      return `
+        <div class="zone-item ${cls}">
+          <div class="zone-header">
+            <div>
+              <div class="zone-title">${escapeHtml(z.title)}</div>
+              ${z.subtitle ? `<div class="zone-sub">${escapeHtml(z.subtitle)}</div>` : ""}
+            </div>
+            <span class="badge ${badgeCls}">${escapeHtml(z.badge)}</span>
+          </div>
+          <div class="zone-meta">${metaItems.join("")}</div>
+          ${detailsBlock}
+        </div>
+      `;
+    }
+
+    async function runCheck() {
       const parts = document.getElementById("coords").value.split(",").map((s) => parseFloat(s.trim()));
       const [lat, lng] = parts;
-      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+      if (parts.length < 2 || Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
         alert("Introduce coordenadas válidas en formato: latitud, longitud");
         return;
       }
+
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true;
+      btn.textContent = "Consultando ENAIRE...";
 
       map.setView([lat, lng], Math.max(map.getZoom(), 13));
       marker.setLatLng([lat, lng]);
@@ -361,34 +876,70 @@
       };
 
       const box = document.getElementById("resultBox");
-      box.innerHTML = `<h2>Resultado de evaluación</h2><p style="color:var(--muted)">Consultando servicios de ENAIRE...</p>`;
+      box.innerHTML = `<h2>Resultado de evaluación</h2><p style="color:var(--muted)">Consultando servicios oficiales de ENAIRE AIS y NOTAMs...</p>`;
 
-      const snapshot = await loadSnapshot();
-      const layerResults = await Promise.all(
-        LAYERS.map(async (l) => {
-          const r = await queryLayer(l.id, lat, lng, snapshot);
-          return { id: l.id, name: l.name, ...r };
-        })
-      );
+      try {
+        const layerResults = await Promise.all(LAYERS.map((l) => queryLayer(l, lat, lng)));
+        const { status, reasons, activeZones, aboveZones, urbanAdvisory } = evaluateAll(input, layerResults);
 
-      const { status, reasons } = evaluateRules(input, layerResults);
-      const titles = {
-        ok: "Viabilidad preliminar favorable (sujeto a verificación oficial)",
-        warn: "Vuelo condicionado o pendiente de verificación adicional",
-        bad: "Restricción o requisito bloqueante detectado"
-      };
+        const titles = {
+          ok: "Viabilidad preliminar favorable (sujeto a verificación oficial)",
+          warn: "Vuelo condicionado · requiere coordinación, autorización o condiciones",
+          bad: "Restricción o requisito bloqueante detectado"
+        };
 
-      box.innerHTML = `
-        <div class="verdict ${status}">
-          <h3>${titles[status]}</h3>
-          <ul class="reasons">${reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
-        </div>
-        <div class="meta">
-          <span>Consultado: ${new Date().toLocaleString("es-ES")}</span>
-          <a class="ext" href="https://drones.enaire.es/" target="_blank" rel="noopener noreferrer">Abrir visor oficial ENAIRE Drones &rarr;</a>
-        </div>
-      `;
-    });
+        const statusPills = layerResults.map((lr) =>
+          lr.ok
+            ? `<span class="pill live">&#10003; ${escapeHtml(lr.shortName)} (${lr.count})</span>`
+            : `<span class="pill err">&#10007; ${escapeHtml(lr.shortName)} (error)</span>`
+        ).join("");
+
+        let zonesHtml = "";
+        if (activeZones.length > 0) {
+          zonesHtml += `<div class="section-title">Zonas y NOTAMs activos a ${input.alt} m AGL (${activeZones.length})</div>`;
+          zonesHtml += `<div class="zone-list">${activeZones.map((z, idx) => renderZoneCard(z, idx === 0)).join("")}</div>`;
+        } else {
+          zonesHtml += `<div class="section-title">Zonas y NOTAMs activos a ${input.alt} m AGL</div>`;
+          zonesHtml += `<p style="font-size:0.86rem;color:var(--ok-fg);margin:0 0 8px;">No se han detectado zonas aeronáuticas, infraestructuras ni NOTAMs activos que interfieran a ${input.alt} m AGL en este punto.</p>`;
+        }
+
+        if (aboveZones.length > 0) {
+          zonesHtml += `
+            <details class="group-collapse">
+              <summary>Zonas por encima de tu altura prevista de ${input.alt} m AGL (${aboveZones.length} · informativo)</summary>
+              <div class="zone-list">${aboveZones.map((z) => renderZoneCard(z, false)).join("")}</div>
+            </details>
+          `;
+        }
+
+        if (urbanAdvisory) {
+          zonesHtml += `<div class="section-title">Entorno urbano</div>`;
+          zonesHtml += `<div class="zone-list">${renderZoneCard(urbanAdvisory, input.urban)}</div>`;
+        }
+
+        box.innerHTML = `
+          <h2>Resultado de evaluación</h2>
+          <div class="status-strip">${statusPills}</div>
+          <div class="verdict ${status}">
+            <h3>${titles[status]}</h3>
+            <ul class="reasons">${reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
+          </div>
+          ${zonesHtml}
+          <div class="meta">
+            <span>Punto: ${lat.toFixed(5)}, ${lng.toFixed(5)} · Consultado: ${new Date().toLocaleString("es-ES")}</span>
+            <a class="ext" href="https://drones.enaire.es/" target="_blank" rel="noopener noreferrer">Abrir visor oficial ENAIRE Drones &rarr;</a>
+          </div>
+          <div class="attribution">
+            Datos AIS y NOTAM proporcionados en tiempo real por ENAIRE (titular de los derechos de propiedad intelectual e industrial de los servicios AIS). Esta herramienta es orientativa; verifica siempre en ENAIRE Drones / ICARO XXI antes de volar.
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Consultar ENAIRE y evaluar";
+      }
+    }
+
+    document.getElementById("checkBtn").addEventListener("click", runCheck);
   </script>
 </body>
 </html>
