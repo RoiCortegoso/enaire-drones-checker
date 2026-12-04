@@ -217,10 +217,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const ENAIRE_BASES = [
-      "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer",
-      "https://enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer"
-    ];
+    const ENAIRE_BASE = "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer";
     const LAYERS = [
       { id: 0, name: "Aeródromos / CTR / ATZ" },
       { id: 1, name: "Infraestructuras sensibles" },
@@ -248,42 +245,17 @@
       setCoords(lat, lng);
     });
 
-    function buildCandidateUrls(targetUrl) {
-      return [
-        targetUrl,
-        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
-      ];
-    }
-
-    async function fetchJsonWithFallback(targetUrl) {
-      const candidates = buildCandidateUrls(targetUrl);
-      let lastError = null;
-
-      for (const candidate of candidates) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 7000);
-          const res = await fetch(candidate, { mode: "cors", signal: controller.signal });
-          clearTimeout(timer);
-
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          const data = await res.json();
-          if (data.error) {
-            throw new Error(data.error.message || "Error ArcGIS");
-          }
-          return data;
-        } catch (err) {
-          lastError = err;
-        }
+    async function loadSnapshot() {
+      try {
+        const res = await fetch("./enaire-snapshot.json", { cache: "no-store" });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
       }
-
-      throw lastError || new Error("No se pudo conectar");
     }
 
-    async function queryLayer(layerId, lat, lng) {
+    async function queryLayer(layerId, lat, lng, snapshot) {
       const params = new URLSearchParams({
         geometry: JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }),
         geometryType: "esriGeometryPoint",
@@ -293,17 +265,32 @@
         returnGeometry: "false",
         f: "json"
       });
+      const url = `${ENAIRE_BASE}/${layerId}/query?${params.toString()}`;
 
-      let lastErr = null;
-      for (const base of ENAIRE_BASES) {
-        try {
-          const data = await fetchJsonWithFallback(`${base}/${layerId}/query?${params.toString()}`);
-          return data.features || [];
-        } catch (err) {
-          lastErr = err;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(url, { mode: "cors", signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message || "Error ArcGIS");
+        return { ok: true, mode: "live", count: (data.features || []).length };
+      } catch {
+        const snapLayer = snapshot?.layers?.find((item) => item.id === layerId);
+        if (snapLayer?.reachable) {
+          return {
+            ok: false,
+            mode: "snapshot-only",
+            error: `Bloqueo CORS/red en navegador para coordenadas exactas; última comprobación de servicio: ${new Date(snapshot.updatedAt).toLocaleString("es-ES")}`
+          };
         }
+        return {
+          ok: false,
+          mode: "blocked",
+          error: "Bloqueo CORS/red en navegador (el servidor de ENAIRE no permite lectura directa desde esta web estática)"
+        };
       }
-      throw lastErr || new Error("Error consultando capa");
     }
 
     function evaluateRules(input, layerResults) {
@@ -337,7 +324,7 @@
 
       for (const lr of layerResults) {
         if (!lr.ok) {
-          setWarn(`Capa ENAIRE "${lr.name}" no verificada en directo (${lr.error}). Modo fail-closed activado: comprueba directamente en ENAIRE Drones.`);
+          setWarn(`Capa ENAIRE "${lr.name}" no verificada para el punto exacto (${lr.error}). Modo fail-closed activado: comprueba en ENAIRE Drones.`);
         } else if (lr.count > 0) {
           setWarn(`Intersección detectada en capa "${lr.name}" (${lr.count} registro(s)). Revisa las condiciones o restricciones de la zona en ENAIRE Drones.`);
         }
@@ -376,14 +363,11 @@
       const box = document.getElementById("resultBox");
       box.innerHTML = `<h2>Resultado de evaluación</h2><p style="color:var(--muted)">Consultando servicios de ENAIRE...</p>`;
 
+      const snapshot = await loadSnapshot();
       const layerResults = await Promise.all(
         LAYERS.map(async (l) => {
-          try {
-            const features = await queryLayer(l.id, lat, lng);
-            return { id: l.id, name: l.name, ok: true, count: features.length };
-          } catch (err) {
-            return { id: l.id, name: l.name, ok: false, count: 0, error: err.message };
-          }
+          const r = await queryLayer(l.id, lat, lng, snapshot);
+          return { id: l.id, name: l.name, ...r };
         })
       );
 
