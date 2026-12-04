@@ -217,7 +217,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const ENAIRE_BASE = "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer";
+    const ENAIRE_BASES = [
+      "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer",
+      "https://enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer"
+    ];
     const LAYERS = [
       { id: 0, name: "Aeródromos / CTR / ATZ" },
       { id: 1, name: "Infraestructuras sensibles" },
@@ -245,6 +248,41 @@
       setCoords(lat, lng);
     });
 
+    function buildCandidateUrls(targetUrl) {
+      return [
+        targetUrl,
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+      ];
+    }
+
+    async function fetchJsonWithFallback(targetUrl) {
+      const candidates = buildCandidateUrls(targetUrl);
+      let lastError = null;
+
+      for (const candidate of candidates) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const res = await fetch(candidate, { mode: "cors", signal: controller.signal });
+          clearTimeout(timer);
+
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          if (data.error) {
+            throw new Error(data.error.message || "Error ArcGIS");
+          }
+          return data;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      throw lastError || new Error("No se pudo conectar");
+    }
+
     async function queryLayer(layerId, lat, lng) {
       const params = new URLSearchParams({
         geometry: JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }),
@@ -255,17 +293,22 @@
         returnGeometry: "false",
         f: "json"
       });
-      const url = `${ENAIRE_BASE}/${layerId}/query?${params.toString()}`;
-      const res = await fetch(url, { mode: "cors" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (data.error) throw new Error(data.error.message || "Error ArcGIS");
-      return data.features || [];
+
+      let lastErr = null;
+      for (const base of ENAIRE_BASES) {
+        try {
+          const data = await fetchJsonWithFallback(`${base}/${layerId}/query?${params.toString()}`);
+          return data.features || [];
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Error consultando capa");
     }
 
     function evaluateRules(input, layerResults) {
       const reasons = [];
-      let status = "ok"; // ok | warn | bad
+      let status = "ok";
       const setBad = (msg) => { reasons.push(msg); status = "bad"; };
       const setWarn = (msg) => { reasons.push(msg); if (status !== "bad") status = "warn"; };
 
@@ -351,8 +394,6 @@
         bad: "Restricción o requisito bloqueante detectado"
       };
 
-      const enaireUrl = `https://drones.enaire.es/`;
-
       box.innerHTML = `
         <div class="verdict ${status}">
           <h3>${titles[status]}</h3>
@@ -360,7 +401,7 @@
         </div>
         <div class="meta">
           <span>Consultado: ${new Date().toLocaleString("es-ES")}</span>
-          <a class="ext" href="${enaireUrl}" target="_blank" rel="noopener noreferrer">Abrir visor oficial ENAIRE Drones &rarr;</a>
+          <a class="ext" href="https://drones.enaire.es/" target="_blank" rel="noopener noreferrer">Abrir visor oficial ENAIRE Drones &rarr;</a>
         </div>
       `;
     });
