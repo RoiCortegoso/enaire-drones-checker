@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UAS Checker · ENAIRE Drones</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #0284c7;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --bad-bg: #fef2f2;
+      --bad-fg: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    header span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .layout {
+      max-width: 1280px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .field { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      margin-bottom: 8px;
+    }
+    button.primary {
+      width: 100%;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    button.primary:hover { filter: brightness(0.95); }
+    #map {
+      height: 430px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .verdict {
+      border-radius: 12px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+    .verdict.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #a7f3d0; }
+    .verdict.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #fde68a; }
+    .verdict.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: #fecaca; }
+    .verdict h3 { margin: 0 0 6px; font-size: 1.1rem; }
+    ul.reasons { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
+    .meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    a.ext { color: var(--accent); font-weight: 500; text-decoration: none; }
+    a.ext:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>UAS Checker · Espacio Aéreo ENAIRE</h1>
+    <span>Haz clic en el mapa para elegir punto de vuelo</span>
+  </header>
+
+  <main class="layout">
+    <div>
+      <div class="card">
+        <h2>1. Carnets y licencias</h2>
+        <div class="field">
+          <label for="category">Categoría operacional</label>
+          <select id="category">
+            <option value="abierta">Categoría Abierta (Reglamento UE 2019/947)</option>
+            <option value="especifica">Categoría Específica (STS / Autorización / PDRA)</option>
+            <option value="certificada">Categoría Certificada</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="certLevel">Certificado de piloto / habilitación</label>
+          <select id="certLevel">
+            <option value="none">Sin certificado / solo familiar-juguete</option>
+            <option value="a1a3">A1 / A3 (Formación + examen online)</option>
+            <option value="a2">A2 (A1/A3 + autoformación práctica + examen AESA)</option>
+            <option value="sts">STS-01 / STS-02 / Autorización específica</option>
+            <option value="cert">Licencia / habilitación certificada</option>
+          </select>
+        </div>
+        <div class="check-row"><input type="checkbox" id="opReg" checked /> <label for="opReg" style="margin:0">Operador UAS registrado en AESA</label></div>
+        <div class="check-row"><input type="checkbox" id="insurance" checked /> <label for="insurance" style="margin:0">Seguro de responsabilidad civil en vigor</label></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Dron y operación</h2>
+        <div class="field">
+          <label for="droneClass">Marcado de clase / tipo de dron</label>
+          <select id="droneClass">
+            <option value="toy">Juguete / &lt; 250 g (C0 o sin clase &lt; 250 g)</option>
+            <option value="c1">Clase C1 (&lt; 900 g)</option>
+            <option value="c2">Clase C2 (&lt; 4 kg)</option>
+            <option value="c3c4">Clase C3 / C4 (&lt; 25 kg)</option>
+            <option value="c5c6">Clase C5 / C6 (STS)</option>
+            <option value="legacy">Sin marcado de clase (&ge; 250 g)</option>
+            <option value="certified">Aeronave UAS certificada</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="mtom">Peso máximo al despegue (g)</label>
+          <input type="number" id="mtom" value="249" min="1" max="150000" />
+        </div>
+        <div class="field">
+          <label for="alt">Altura prevista sobre el suelo (m AGL)</label>
+          <input type="number" id="alt" value="60" min="1" max="500" />
+        </div>
+        <div class="check-row"><input type="checkbox" id="urban" /> <label for="urban" style="margin:0">Entorno urbano / sobre personas no participando</label></div>
+        <div class="check-row"><input type="checkbox" id="night" /> <label for="night" style="margin:0">Vuelo nocturno (luces verdes intermitentes activas)</label></div>
+      </div>
+
+      <div class="card">
+        <h2>3. Coordenadas de vuelo</h2>
+        <div class="field">
+          <label for="coords">Latitud, Longitud</label>
+          <input type="text" id="coords" value="41.3851, 2.1734" />
+        </div>
+        <button class="primary" id="checkBtn">Consultar ENAIRE y evaluar</button>
+      </div>
+    </div>
+
+    <div>
+      <div id="map"></div>
+      <div id="resultBox" class="card" style="margin-top: 16px;">
+        <h2>Resultado de evaluación</h2>
+        <p style="color: var(--muted); margin: 0;">Selecciona un punto en el mapa y pulsa <strong>Consultar ENAIRE y evaluar</strong>.</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const ENAIRE_BASE = "https://servais.enaire.es/arcgis/rest/services/SRV_UAS_ZG_data_V2/MapServer";
+    const LAYERS = [
+      { id: 0, name: "Aeródromos / CTR / ATZ" },
+      { id: 1, name: "Infraestructuras sensibles" },
+      { id: 2, name: "Entornos urbanos / Zonas UAS" }
+    ];
+
+    const map = L.map("map").setView([41.3851, 2.1734], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    let marker = L.marker([41.3851, 2.1734], { draggable: true }).addTo(map);
+
+    function setCoords(lat, lng) {
+      document.getElementById("coords").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    }
+
+    map.on("click", (e) => {
+      marker.setLatLng(e.latlng);
+      setCoords(e.latlng.lat, e.latlng.lng);
+    });
+
+    marker.on("moveend", (e) => {
+      const { lat, lng } = e.target.getLatLng();
+      setCoords(lat, lng);
+    });
+
+    async function queryLayer(layerId, lat, lng) {
+      const params = new URLSearchParams({
+        geometry: JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }),
+        geometryType: "esriGeometryPoint",
+        inSR: "4326",
+        spatialRel: "esriSpatialRelIntersects",
+        outFields: "*",
+        returnGeometry: "false",
+        f: "json"
+      });
+      const url = `${ENAIRE_BASE}/${layerId}/query?${params.toString()}`;
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message || "Error ArcGIS");
+      return data.features || [];
+    }
+
+    function evaluateRules(input, layerResults) {
+      const reasons = [];
+      let status = "ok"; // ok | warn | bad
+      const setBad = (msg) => { reasons.push(msg); status = "bad"; };
+      const setWarn = (msg) => { reasons.push(msg); if (status !== "bad") status = "warn"; };
+
+      if (!input.opReg) {
+        setBad("Falta el registro de operador UAS en AESA (obligatorio salvo excepciones legales muy concretas).");
+      }
+      if (!input.insurance && (input.mtom >= 250 || input.category !== "abierta" || input.droneClass !== "toy")) {
+        setBad("No se ha marcado seguro de responsabilidad civil en vigor.");
+      }
+      if (input.alt > 120 && input.category === "abierta") {
+        setBad("En Categoría Abierta la altura máxima de referencia es 120 m AGL.");
+      }
+
+      if (input.category === "abierta") {
+        if (input.droneClass === "c2" && input.certLevel !== "a2" && input.certLevel !== "sts") {
+          setBad("Volar un dron C2 en Categoría Abierta requiere certificado A2.");
+        }
+        if (input.urban && input.droneClass !== "toy" && input.droneClass !== "c1") {
+          setBad("Sobre personas no participando / entorno urbano en Abierta solo se contemplan aeronaves ≤ 250 g o C1 según subcategoría y condiciones.");
+        } else if (input.urban) {
+          setWarn("Operación en entorno urbano o con personas no participando: verifica requisitos de subcategoría A1 y normativa aplicable.");
+        }
+      } else if (input.category === "especifica" && input.certLevel !== "sts" && input.certLevel !== "cert") {
+        setWarn("Categoría Específica seleccionada sin marcar STS-01/STS-02 o autorización específica.");
+      }
+
+      for (const lr of layerResults) {
+        if (!lr.ok) {
+          setWarn(`Capa ENAIRE "${lr.name}" no verificada en directo (${lr.error}). Modo fail-closed activado: comprueba directamente en ENAIRE Drones.`);
+        } else if (lr.count > 0) {
+          setWarn(`Intersección detectada en capa "${lr.name}" (${lr.count} registro(s)). Revisa las condiciones o restricciones de la zona en ENAIRE Drones.`);
+        }
+      }
+
+      if (reasons.length === 0) {
+        reasons.push("Sin incidencias evidentes en los parámetros introducidos ni intersecciones detectadas en las capas consultadas.");
+      }
+
+      return { status, reasons };
+    }
+
+    document.getElementById("checkBtn").addEventListener("click", async () => {
+      const parts = document.getElementById("coords").value.split(",").map((s) => parseFloat(s.trim()));
+      const [lat, lng] = parts;
+      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        alert("Introduce coordenadas válidas en formato: latitud, longitud");
+        return;
+      }
+
+      map.setView([lat, lng], Math.max(map.getZoom(), 13));
+      marker.setLatLng([lat, lng]);
+
+      const input = {
+        category: document.getElementById("category").value,
+        certLevel: document.getElementById("certLevel").value,
+        opReg: document.getElementById("opReg").checked,
+        insurance: document.getElementById("insurance").checked,
+        droneClass: document.getElementById("droneClass").value,
+        mtom: Number(document.getElementById("mtom").value) || 0,
+        alt: Number(document.getElementById("alt").value) || 0,
+        urban: document.getElementById("urban").checked,
+        night: document.getElementById("night").checked
+      };
+
+      const box = document.getElementById("resultBox");
+      box.innerHTML = `<h2>Resultado de evaluación</h2><p style="color:var(--muted)">Consultando servicios de ENAIRE...</p>`;
+
+      const layerResults = await Promise.all(
+        LAYERS.map(async (l) => {
+          try {
+            const features = await queryLayer(l.id, lat, lng);
+            return { id: l.id, name: l.name, ok: true, count: features.length };
+          } catch (err) {
+            return { id: l.id, name: l.name, ok: false, count: 0, error: err.message };
+          }
+        })
+      );
+
+      const { status, reasons } = evaluateRules(input, layerResults);
+      const titles = {
+        ok: "Viabilidad preliminar favorable (sujeto a verificación oficial)",
+        warn: "Vuelo condicionado o pendiente de verificación adicional",
+        bad: "Restricción o requisito bloqueante detectado"
+      };
+
+      const enaireUrl = `https://drones.enaire.es/`;
+
+      box.innerHTML = `
+        <div class="verdict ${status}">
+          <h3>${titles[status]}</h3>
+          <ul class="reasons">${reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
+        </div>
+        <div class="meta">
+          <span>Consultado: ${new Date().toLocaleString("es-ES")}</span>
+          <a class="ext" href="${enaireUrl}" target="_blank" rel="noopener noreferrer">Abrir visor oficial ENAIRE Drones &rarr;</a>
+        </div>
+      `;
+    });
+  </script>
+</body>
+</html>
