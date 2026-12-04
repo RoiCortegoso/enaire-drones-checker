@@ -437,16 +437,109 @@
       margin-bottom: 8px;
       text-align: center;
     }
+
+    html, body { overflow-x: hidden; }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hub-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .hub-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+      padding: 8px 12px;
+      margin-top: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .swatch.red { background: rgba(220, 38, 38, 0.45); border: 2px solid #b91c1c; }
+    .swatch.orange { background: rgba(249, 115, 22, 0.4); border: 2px solid #ea580c; }
+    .swatch.notam { background: rgba(234, 179, 8, 0.4); border: 2px solid #a16207; }
+
+    .mobile-quick-bar {
+      display: none;
+      margin-top: 10px;
+      gap: 8px;
+    }
+    .mobile-quick-bar .primary { flex: 1; }
+
+    @media (max-width: 960px) {
+      header { padding: 12px 14px; }
+      header h1 { font-size: 1rem; }
+      header .subtitle { font-size: 0.78rem; }
+      .layout {
+        grid-template-columns: 1fr;
+        margin: 12px auto;
+        padding: 0 12px 20px;
+        gap: 14px;
+      }
+      .col-main { order: -1; }
+      #map { height: 340px; }
+      .card { padding: 14px; margin-bottom: 12px; }
+      .mobile-quick-bar { display: flex; }
+      .ad-slot-wrap { padding: 0 12px; margin-bottom: 24px; }
+    }
+
+    @media (max-width: 640px) {
+      select, input[type="number"], input[type="text"], input[type="password"] {
+        font-size: 16px;
+        min-height: 44px;
+      }
+      button.primary, button.secondary { min-height: 44px; }
+      .row-2 { grid-template-columns: 1fr; gap: 0; }
+      .map-toolbar input { min-width: 0; }
+      .chat-msg { max-width: 96%; }
+      .ai-header { gap: 8px; }
+      .zone-meta { gap: 8px; }
+      .meta { flex-direction: column; align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>UAS Checker · Espacio Aéreo ENAIRE</h1>
+    <div class="header-left">
+      <a class="hub-link" href="https://roicortegoso.github.io/" title="Volver al Hub de RoiCortegoso">&larr; Hub</a>
+      <h1>UAS Checker · Espacio Aéreo ENAIRE</h1>
+    </div>
     <span class="subtitle">Consulta directa en tiempo real a los servicios oficiales AIS de ENAIRE (RD 517/2024)</span>
   </header>
 
   <main class="layout">
-    <div>
+    <div class="col-sidebar">
       <div class="card">
         <h2>1. Carnets y licencias</h2>
         <div class="field">
@@ -544,13 +637,22 @@
       </div>
     </div>
 
-    <div>
+    <div class="col-main">
       <div class="map-toolbar">
         <input type="text" id="placeSearch" placeholder="Buscar municipio, dirección o lugar en España..." />
         <button type="button" class="secondary" id="searchBtn">Buscar</button>
       </div>
       <div id="map"></div>
-      <div id="resultBox" class="card" style="margin-top: 16px;">
+      <div class="map-legend" aria-label="Leyenda del mapa">
+        <span class="legend-item"><span class="swatch red"></span> Prohibida / 0 m (Aeródromos, hospitales, infra.)</span>
+        <span class="legend-item"><span class="swatch orange"></span> Condicionada 45–90 m (Entornos aeródromo, ADIF)</span>
+        <span class="legend-item"><span class="swatch notam"></span> NOTAMs UAS</span>
+      </div>
+      <div class="mobile-quick-bar">
+        <button type="button" class="secondary" id="geoBtnMobile" title="Usar mi ubicación actual">Mi ubicación</button>
+        <button type="button" class="primary" id="checkBtnMobile">Consultar este punto</button>
+      </div>
+      <div id="resultBox" class="card" style="margin-top: 14px;">
         <h2>Resultado de evaluación</h2>
         <p style="color: var(--muted); margin: 0;">Haz clic en el mapa o introduce unas coordenadas y pulsa <strong>Consultar ENAIRE y evaluar</strong>.</p>
       </div>
@@ -632,10 +734,12 @@
     ];
 
     // Capa Leaflet para renderizar tiles dinámicos desde ArcGIS MapServer/export (EPSG:3857)
+    // Soporta dynamicLayers (filtros SQL + colores propios) para pintar solo zonas rojas/naranjas de drones
     const ArcGISExportLayer = L.TileLayer.extend({
-      initialize: function (baseUrl, layerIds, options) {
+      initialize: function (baseUrl, config, options) {
         this._baseUrl = baseUrl;
-        this._layerIds = layerIds;
+        this._layerIds = config.layerIds || null;
+        this._dynamicLayers = config.dynamicLayers ? encodeURIComponent(JSON.stringify(config.dynamicLayers)) : null;
         L.TileLayer.prototype.initialize.call(this, "", options);
       },
       getTileUrl: function (coords) {
@@ -646,29 +750,127 @@
         const nw = crs.project(this._map.unproject(nwPoint, coords.z));
         const se = crs.project(this._map.unproject(sePoint, coords.z));
         const bbox = `${nw.x},${se.y},${se.x},${nw.y}`;
-        return `${this._baseUrl}/export?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${size.x},${size.y}&layers=show:${this._layerIds}&format=png32&transparent=true&f=image`;
+        const layerParam = this._dynamicLayers
+          ? `dynamicLayers=${this._dynamicLayers}`
+          : `layers=show:${this._layerIds}`;
+        return `${this._baseUrl}/export?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${size.x},${size.y}&${layerParam}&format=png32&transparent=true&f=image`;
       }
     });
+
+    // Zonas ROJAS: prohibidas / restringidas desde 0 m (aeródromos 0m, helipuertos/hospitales, P/R 0m, infraestructuras sensibles)
+    const RED_DYNAMIC_LAYERS = [
+      {
+        id: 101,
+        source: { type: "mapLayer", mapLayerId: 2 },
+        definitionExpression: "lower = 0",
+        drawingInfo: {
+          renderer: {
+            type: "simple",
+            symbol: {
+              type: "esriSFS",
+              style: "esriSFSSolid",
+              color: [220, 38, 38, 92],
+              outline: { type: "esriSLS", style: "esriSLSSolid", color: [185, 28, 28, 230], width: 1.5 }
+            }
+          }
+        }
+      },
+      {
+        id: 102,
+        source: { type: "mapLayer", mapLayerId: 0 },
+        definitionExpression: "reasons = 'SENSITIVE'",
+        drawingInfo: {
+          renderer: {
+            type: "simple",
+            symbol: {
+              type: "esriSFS",
+              style: "esriSFSSolid",
+              color: [220, 38, 38, 108],
+              outline: { type: "esriSLS", style: "esriSLSSolid", color: [153, 27, 27, 235], width: 1.5 }
+            }
+          }
+        }
+      }
+    ];
+
+    // Zonas NARANJAS: círculos exteriores de aeródromos (45m: Barcelona, Sabadell...), helipuertos 90m, ATZ/FIZ y ferrocarril ADIF
+    // Excluye TMA/CTA de gran altitud (305m+) para no teñir toda España
+    const ORANGE_DYNAMIC_LAYERS = [
+      {
+        id: 201,
+        source: { type: "mapLayer", mapLayerId: 2 },
+        definitionExpression: "lower > 0 AND lower <= 120 AND extendedProperties NOT IN ('CTR','TMA','CTA')",
+        drawingInfo: {
+          renderer: {
+            type: "simple",
+            symbol: {
+              type: "esriSFS",
+              style: "esriSFSSolid",
+              color: [249, 115, 22, 68],
+              outline: { type: "esriSLS", style: "esriSLSSolid", color: [234, 88, 12, 220], width: 1.4 }
+            }
+          }
+        }
+      },
+      {
+        id: 202,
+        source: { type: "mapLayer", mapLayerId: 0 },
+        definitionExpression: "reasons <> 'SENSITIVE'",
+        drawingInfo: {
+          renderer: {
+            type: "simple",
+            symbol: {
+              type: "esriSFS",
+              style: "esriSFSSolid",
+              color: [245, 158, 11, 65],
+              outline: { type: "esriSLS", style: "esriSLSSolid", color: [217, 119, 6, 200], width: 1.1 }
+            }
+          }
+        }
+      }
+    ];
+
+    // Capa opcional CTR (60m VLOS): desactivada por defecto para mantener el mapa limpio, activable desde el selector de capas
+    const CTR_DYNAMIC_LAYERS = [
+      {
+        id: 301,
+        source: { type: "mapLayer", mapLayerId: 2 },
+        definitionExpression: "lower <= 120 AND extendedProperties = 'CTR'",
+        drawingInfo: {
+          renderer: {
+            type: "simple",
+            symbol: {
+              type: "esriSFS",
+              style: "esriSFSSolid",
+              color: [245, 158, 11, 24],
+              outline: { type: "esriSLS", style: "esriSLSDash", color: [217, 119, 6, 200], width: 1.4 }
+            }
+          }
+        }
+      }
+    ];
 
     const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap | Datos AIS: ENAIRE"
     });
-    const aeroOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, "2", { opacity: 0.5 });
-    const infraOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, "0", { opacity: 0.65 });
-    const notamOverlay = new ArcGISExportLayer(ENAIRE_NOTAM_BASE, "1", { opacity: 0.65 });
+    const orangeOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, { dynamicLayers: ORANGE_DYNAMIC_LAYERS }, { zIndex: 200 });
+    const redOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, { dynamicLayers: RED_DYNAMIC_LAYERS }, { zIndex: 210 });
+    const ctrOverlay = new ArcGISExportLayer(ENAIRE_ZG_BASE, { dynamicLayers: CTR_DYNAMIC_LAYERS }, { zIndex: 190 });
+    const notamOverlay = new ArcGISExportLayer(ENAIRE_NOTAM_BASE, { layerIds: "1" }, { opacity: 0.7, zIndex: 220 });
 
     const map = L.map("map", {
       center: [41.3851, 2.1734],
-      zoom: 12,
-      layers: [osmLayer, aeroOverlay, infraOverlay, notamOverlay]
+      zoom: 11,
+      layers: [osmLayer, orangeOverlay, redOverlay, notamOverlay]
     });
 
     L.control.layers(
       { "OpenStreetMap": osmLayer },
       {
-        "ENAIRE · Zonas aeronáuticas": aeroOverlay,
-        "ENAIRE · Infraestructuras": infraOverlay,
-        "ENAIRE · NOTAMs UAS": notamOverlay
+        "🔴 Prohibidas / 0 m (Aeródromos, hospitales)": redOverlay,
+        "🟠 Condicionadas 45–90 m (Entornos, ADIF)": orangeOverlay,
+        "🟡 CTR (límite 60 m VLOS)": ctrOverlay,
+        "⚠️ NOTAMs UAS activos": notamOverlay
       },
       { collapsed: true }
     ).addTo(map);
@@ -690,7 +892,7 @@
     });
 
     // Geolocalización del navegador
-    document.getElementById("geoBtn").addEventListener("click", () => {
+    function locateUser() {
       if (!navigator.geolocation) {
         alert("Tu navegador no soporta geolocalización.");
         return;
@@ -700,12 +902,15 @@
           const { latitude, longitude } = pos.coords;
           setCoords(latitude, longitude);
           marker.setLatLng([latitude, longitude]);
-          map.setView([latitude, longitude], 14);
+          map.setView([latitude, longitude], 13);
         },
         () => alert("No se pudo obtener tu ubicación actual."),
         { enableHighAccuracy: true, timeout: 10000 }
       );
-    });
+    }
+
+    document.getElementById("geoBtn").addEventListener("click", locateUser);
+    document.getElementById("geoBtnMobile").addEventListener("click", locateUser);
 
     // Búsqueda de lugares con Nominatim (OpenStreetMap)
     async function searchPlace() {
@@ -1045,10 +1250,15 @@
       }
 
       const btn = document.getElementById("checkBtn");
+      const btnMobile = document.getElementById("checkBtnMobile");
       btn.disabled = true;
       btn.textContent = "Consultando ENAIRE...";
+      if (btnMobile) {
+        btnMobile.disabled = true;
+        btnMobile.textContent = "Consultando...";
+      }
 
-      map.setView([lat, lng], Math.max(map.getZoom(), 13));
+      map.setView([lat, lng], Math.max(map.getZoom(), 12));
       marker.setLatLng([lat, lng]);
 
       const input = {
@@ -1065,6 +1275,9 @@
 
       const box = document.getElementById("resultBox");
       box.innerHTML = `<h2>Resultado de evaluación</h2><p style="color:var(--muted)">Consultando servicios oficiales de ENAIRE AIS y NOTAMs...</p>`;
+      if (window.innerWidth <= 960) {
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
 
       try {
         const layerResults = await Promise.all(LAYERS.map((l) => queryLayer(l, lat, lng)));
@@ -1137,10 +1350,15 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "Consultar ENAIRE y evaluar";
+        if (btnMobile) {
+          btnMobile.disabled = false;
+          btnMobile.textContent = "Consultar este punto";
+        }
       }
     }
 
     document.getElementById("checkBtn").addEventListener("click", runCheck);
+    document.getElementById("checkBtnMobile").addEventListener("click", runCheck);
 
     // =========================================================================
     // Google AI Studio (Gemini Interactions API) · Informe IA + Chatbot de zona
