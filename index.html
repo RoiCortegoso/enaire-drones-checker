@@ -318,6 +318,105 @@
     }
     a.ext { color: var(--accent); font-weight: 600; text-decoration: none; }
     a.ext:hover { text-decoration: underline; }
+
+    /* Google AI Studio · Informe y Chatbot */
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #eef2ff;
+      color: #4338ca;
+      border: 1px solid #c7d2fe;
+    }
+    .ai-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .ai-header h2 { margin: 0; }
+    .ai-report {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+    .ai-report p { margin: 0 0 8px; }
+    .ai-report p:last-child { margin-bottom: 0; }
+    .ai-report ul { margin: 4px 0 8px; padding-left: 20px; }
+    .ai-report li { margin-bottom: 4px; }
+    .ai-report strong { color: #0f172a; }
+    .ai-chat-wrap {
+      margin-top: 16px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: var(--surface);
+      color: #334155;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .chip:hover { background: #f0f9ff; border-color: var(--accent); color: var(--accent-dark); }
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 360px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      padding-right: 4px;
+    }
+    .chat-msg {
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      max-width: 92%;
+    }
+    .chat-msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+    }
+    .chat-msg.assistant {
+      align-self: flex-start;
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+    .chat-msg.assistant p { margin: 0 0 6px; }
+    .chat-msg.assistant p:last-child { margin-bottom: 0; }
+    .chat-msg.assistant ul { margin: 4px 0 6px; padding-left: 18px; }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .chat-input-row input { flex: 1; }
+    .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -391,6 +490,35 @@
         </div>
         <button class="primary" id="checkBtn">Consultar ENAIRE y evaluar</button>
       </div>
+
+      <div class="card">
+        <div class="ai-header">
+          <h2>4. Google AI Studio</h2>
+          <span class="ai-badge">Gemini</span>
+        </div>
+        <div class="field">
+          <label for="geminiKey">API Key de Google AI Studio</label>
+          <div class="input-group">
+            <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" />
+            <button type="button" class="secondary" id="saveKeyBtn">Guardar</button>
+          </div>
+          <div class="hint">
+            Se guarda solo en tu navegador (<code>localStorage</code>). Consíguela gratis en
+            <a class="ext" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+          </div>
+        </div>
+        <div class="field">
+          <label for="geminiModel">Modelo Gemini</label>
+          <select id="geminiModel">
+            <option value="gemini-4-hydrogen" selected>gemini-4-hydrogen (Equilibrado)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra rápido)</option>
+          </select>
+        </div>
+        <div class="check-row">
+          <input type="checkbox" id="autoAi" checked />
+          <label for="autoAi">Generar informe IA automáticamente al consultar</label>
+        </div>
+      </div>
     </div>
 
     <div>
@@ -402,6 +530,35 @@
       <div id="resultBox" class="card" style="margin-top: 16px;">
         <h2>Resultado de evaluación</h2>
         <p style="color: var(--muted); margin: 0;">Haz clic en el mapa o introduce unas coordenadas y pulsa <strong>Consultar ENAIRE y evaluar</strong>.</p>
+      </div>
+
+      <div id="aiPanel" class="card" style="display: none;">
+        <div class="ai-header">
+          <h2>Informe IA y Asistente de Zona</h2>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="ai-badge" id="aiModelBadge">Gemini</span>
+            <button type="button" class="secondary" id="regenAiBtn">Regenerar informe</button>
+          </div>
+        </div>
+
+        <div id="aiReportBox" class="ai-report">
+          <p style="color:var(--muted); margin:0;">Introduce tu API Key de Google AI Studio en el paso 4 y pulsa <strong>Regenerar informe</strong> para obtener un resumen claro de por qué puedes o no volar aquí.</p>
+        </div>
+
+        <div class="ai-chat-wrap">
+          <div class="section-title" style="margin-top:0;">Pregúntale al asistente sobre la zona</div>
+          <div class="quick-chips">
+            <button type="button" class="chip" data-prompt="¿Qué puntos interesantes y legales cerca de este pinpoint me recomiendas para volar y grabar con dron?">Puntos interesantes cerca</button>
+            <button type="button" class="chip" data-prompt="¿Dónde puedo desplazarme cerca de aquí para evitar las restricciones de espacio aéreo?">Alternativas sin restricciones</button>
+            <button type="button" class="chip" data-prompt="Resume paso a paso qué permisos, coordinaciones o comunicaciones necesito exactamente para volar en este punto.">Pasos y permisos exactos</button>
+            <button type="button" class="chip" data-prompt="¿Cambiaría algo si vuelo más bajo (por ejemplo a 40m o 30m AGL)?">¿Y si vuelo más bajo?</button>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Pregunta sobre lugares cercanos para volar, permisos, horarios..." />
+            <button type="button" class="secondary" id="chatSendBtn">Enviar</button>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -933,6 +1090,19 @@
             Datos AIS y NOTAM proporcionados en tiempo real por ENAIRE (titular de los derechos de propiedad intelectual e industrial de los servicios AIS). Esta herramienta es orientativa; verifica siempre en ENAIRE Drones / ICARO XXI antes de volar.
           </div>
         `;
+
+        // Preparar contexto para Google AI Studio (Informe + Chatbot)
+        onEvaluationReady({
+          lat,
+          lng,
+          input,
+          status,
+          statusTitle: titles[status],
+          reasons,
+          activeZones,
+          aboveZones,
+          urbanAdvisory
+        });
       } finally {
         btn.disabled = false;
         btn.textContent = "Consultar ENAIRE y evaluar";
@@ -940,6 +1110,254 @@
     }
 
     document.getElementById("checkBtn").addEventListener("click", runCheck);
+
+    // =========================================================================
+    // Google AI Studio (Gemini Interactions API) · Informe IA + Chatbot de zona
+    // =========================================================================
+    const GEMINI_KEY_STORAGE = "enaire_gemini_api_key";
+    let lastEvalContext = null;
+    let lastInteractionId = null;
+
+    const geminiKeyInput = document.getElementById("geminiKey");
+    const geminiModelSelect = document.getElementById("geminiModel");
+    const autoAiCheckbox = document.getElementById("autoAi");
+    const aiPanel = document.getElementById("aiPanel");
+    const aiReportBox = document.getElementById("aiReportBox");
+    const aiModelBadge = document.getElementById("aiModelBadge");
+    const chatMessages = document.getElementById("chatMessages");
+    const chatInput = document.getElementById("chatInput");
+    const chatSendBtn = document.getElementById("chatSendBtn");
+
+    // Cargar clave guardada en el navegador
+    const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+    if (savedKey) geminiKeyInput.value = savedKey;
+
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      const k = geminiKeyInput.value.trim();
+      if (!k) {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+        alert("API Key borrada del navegador.");
+      } else {
+        localStorage.setItem(GEMINI_KEY_STORAGE, k);
+        alert("API Key guardada en tu navegador.");
+      }
+    });
+
+    function stripHtmlToText(html) {
+      if (!html) return "";
+      const div = document.createElement("div");
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || "").replace(/\s+/g, " ").trim();
+    }
+
+    function renderMarkdownSimple(md) {
+      const escaped = escapeHtml(md || "");
+      const lines = escaped.split(/\r?\n/);
+      let html = "";
+      let inList = false;
+
+      const formatInline = (text) =>
+        text
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="ext" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (inList) { html += "</ul>"; inList = false; }
+          continue;
+        }
+        if (/^[-*•]\s+/.test(line)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${formatInline(line.replace(/^[-*•]\s+/, ""))}</li>`;
+        } else if (/^#{1,4}\s+/.test(line)) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<p><strong>${formatInline(line.replace(/^#{1,4}\s+/, ""))}</strong></p>`;
+        } else {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html || "<p>(Sin respuesta)</p>";
+    }
+
+    function buildSystemInstruction(ctx) {
+      const summarizeZone = (z) => ({
+        nombre: z.title,
+        detalle: z.subtitle,
+        estado: z.badge,
+        altura: z.altitudeText,
+        email: z.contactEmail || undefined,
+        telefono: z.contactPhone || undefined,
+        web: z.contactUrl || undefined,
+        condiciones: stripHtmlToText(z.rawHtml).slice(0, 450)
+      });
+
+      const payload = {
+        coordenadas: { lat: Number(ctx.lat.toFixed(5)), lng: Number(ctx.lng.toFixed(5)) },
+        operacion: ctx.input,
+        veredicto_preliminar: { estado: ctx.status, titulo: ctx.statusTitle, motivos: ctx.reasons },
+        zonas_activas_a_altura_prevista: ctx.activeZones.map(summarizeZone),
+        zonas_por_encima_de_altura: ctx.aboveZones.map((z) => ({
+          nombre: z.title,
+          altura: z.altitudeText
+        })),
+        entorno_urbano_marcado: ctx.input.urban
+      };
+
+      return [
+        "Eres un asistente experto en normativa de drones en España (Reglamento UE 2019/947, RD 517/2024 y ENAIRE Drones).",
+        "Responde siempre en español claro, directo y práctico, usando listas cortas y negritas cuando ayuden.",
+        "Cuando el usuario pregunte por puntos interesantes o zonas cercanas donde volar alrededor del pinpoint, sugiere lugares concretos y atractivos cerca de esas coordenadas (miradores, playas, parques naturales no restringidos, zonas rurales o abiertas), indicando distancia aproximada y recordando siempre verificar el punto exacto en el mapa ENAIRE antes de despegar.",
+        "No inventes permisos inexistentes ni garantices legalidad absoluta; basa el análisis en los datos reales de ENAIRE adjuntos:",
+        JSON.stringify(payload)
+      ].join("\n\n");
+    }
+
+    function extractInteractionText(data) {
+      if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text;
+      const steps = Array.isArray(data.steps) ? data.steps : (Array.isArray(data.outputs) ? data.outputs : []);
+      const parts = [];
+      for (const step of steps) {
+        if (step.type === "model_output" && Array.isArray(step.content)) {
+          for (const item of step.content) {
+            if (item.type === "text" && item.text) parts.push(item.text);
+          }
+        } else if (step.type === "text" && step.text) {
+          parts.push(step.text);
+        }
+      }
+      return parts.join("\n").trim();
+    }
+
+    async function callGeminiInteraction(prompt, previousId = null) {
+      const apiKey = geminiKeyInput.value.trim() || localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      if (!apiKey) {
+        throw new Error("Falta tu API Key de Google AI Studio (configúrala en el paso 4).");
+      }
+      const model = geminiModelSelect.value || "gemini-4-hydrogen";
+      aiModelBadge.textContent = model;
+
+      const body = {
+        model,
+        system_instruction: buildSystemInstruction(lastEvalContext),
+        input: prompt
+      };
+      if (previousId) body.previous_interaction_id = previousId;
+
+      const res = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(body)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `Error HTTP ${res.status} al conectar con Google AI Studio`;
+        throw new Error(msg);
+      }
+
+      return {
+        id: data.id || null,
+        text: extractInteractionText(data)
+      };
+    }
+
+    async function generateAiSummary() {
+      if (!lastEvalContext) return;
+      const regenBtn = document.getElementById("regenAiBtn");
+      regenBtn.disabled = true;
+      aiReportBox.innerHTML = `<p style="color:var(--muted); margin:0;">Generando informe resumen con Gemini...</p>`;
+      lastInteractionId = null;
+
+      try {
+        const prompt =
+          "Haz un informe resumen muy claro y estructurado en español sobre si puedo o no volar mi dron en este punto exacto. Incluye: " +
+          "1) **Conclusión rápida** (sí / sí con condiciones / no), " +
+          "2) **Por qué** (explicando tanto las zonas/NOTAMs de ENAIRE detectados como los requisitos de mi dron/carnets), " +
+          "3) **Qué pasos o permisos necesito** (con los emails/webs de coordinación si aparecen) y " +
+          "4) **Un consejo práctico** para esta ubicación.";
+
+        const result = await callGeminiInteraction(prompt, null);
+        lastInteractionId = result.id;
+        aiReportBox.innerHTML = renderMarkdownSimple(result.text);
+      } catch (err) {
+        aiReportBox.innerHTML = `<p style="color:var(--bad-fg); margin:0;"><strong>No se pudo generar el informe IA:</strong> ${escapeHtml(err.message)}</p>`;
+      } finally {
+        regenBtn.disabled = false;
+      }
+    }
+
+    function appendChatMessage(role, contentHtml) {
+      const div = document.createElement("div");
+      div.className = `chat-msg ${role}`;
+      div.innerHTML = contentHtml;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return div;
+    }
+
+    async function sendChatMessage(customPrompt = null) {
+      if (!lastEvalContext) {
+        alert("Primero pulsa 'Consultar ENAIRE y evaluar' para analizar un punto.");
+        return;
+      }
+      const text = (customPrompt !== null ? customPrompt : chatInput.value).trim();
+      if (!text) return;
+
+      if (customPrompt === null) chatInput.value = "";
+      appendChatMessage("user", escapeHtml(text));
+      const pendingBubble = appendChatMessage("assistant", `<span style="color:var(--muted);">Pensando...</span>`);
+
+      chatSendBtn.disabled = true;
+      chatInput.disabled = true;
+
+      try {
+        const result = await callGeminiInteraction(text, lastInteractionId);
+        if (result.id) lastInteractionId = result.id;
+        pendingBubble.innerHTML = renderMarkdownSimple(result.text);
+      } catch (err) {
+        pendingBubble.innerHTML = `<span style="color:var(--bad-fg);">Error: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        chatSendBtn.disabled = false;
+        chatInput.disabled = false;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+    }
+
+    function onEvaluationReady(ctx) {
+      lastEvalContext = ctx;
+      lastInteractionId = null;
+      aiPanel.style.display = "block";
+      chatMessages.innerHTML = "";
+      aiModelBadge.textContent = geminiModelSelect.value;
+
+      const hasKey = Boolean(geminiKeyInput.value.trim() || localStorage.getItem(GEMINI_KEY_STORAGE));
+      if (hasKey && autoAiCheckbox.checked) {
+        generateAiSummary();
+      } else if (!hasKey) {
+        aiReportBox.innerHTML = `<p style="color:var(--muted); margin:0;">Pega tu API Key de <a class="ext" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> en el paso 4 y pulsa <strong>Regenerar informe</strong> para obtener el resumen IA y activar el chatbot de la zona.</p>`;
+      } else {
+        aiReportBox.innerHTML = `<p style="color:var(--muted); margin:0;">Pulsa <strong>Regenerar informe</strong> para generar el resumen IA de este punto.</p>`;
+      }
+    }
+
+    document.getElementById("regenAiBtn").addEventListener("click", generateAiSummary);
+    chatSendBtn.addEventListener("click", () => sendChatMessage());
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => sendChatMessage(chip.dataset.prompt));
+    });
   </script>
 </body>
 </html>
