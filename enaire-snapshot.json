@@ -1,0 +1,30 @@
+{
+  "updatedAt": "2026-12-05T15:22:43.056Z",
+  "allReachable": true,
+  "layers": [
+    {
+      "id": 2,
+      "name": "ZGUAS_Aero (Aeródromos / CTR / ATZ / TMA)",
+      "reachable": true,
+      "sampleMatches": 5
+    },
+    {
+      "id": 0,
+      "name": "ZGUAS_Infraestructuras (Infraestructuras sensibles)",
+      "reachable": true,
+      "sampleMatches": 0
+    },
+    {
+      "id": 3,
+      "name": "ZGUAS_Urbano (Entornos urbanos)",
+      "reachable": true,
+      "sampleMatches": 1
+    },
+    {
+      "id": 1,
+      "name": "UAS_NOTAM_SRV_DATA_V1 (NOTAMs UAS)",
+      "reachable": true,
+      "sampleMatches": 0
+    }
+  ]
+}
